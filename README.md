@@ -1,6 +1,11 @@
 # MPU6050 STM32 HAL Driver
 
+[![CI](https://github.com/furkan-izgi/MPU6050_STM32_Driver/actions/workflows/ci.yml/badge.svg)](https://github.com/furkan-izgi/MPU6050_STM32_Driver/actions/workflows/ci.yml)
+[![Live Wokwi Simulation](https://img.shields.io/badge/Wokwi-Live%20Simulation-4CAF50?logo=wokwi)](https://wokwi.com/projects/482414637332967425)
+
 Modular C11 STM32 HAL I2C driver for the InvenSense **MPU-6050** 6-axis IMU (3-axis accelerometer, 3-axis gyroscope, and on-chip temperature sensor).
+
+> **Interactive Browser Demo:** Try this driver live on an STM32 Nucleo-C031C6 with an interactive MPU-6050 sensor in Wokwi — [Run Live Simulation](https://wokwi.com/projects/482414637332967425) (click **Play** and drag the MPU-6050 sliders to watch real-time UART2 output).
 
 ## Features
 
