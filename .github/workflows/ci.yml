@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM GCC toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Host strict build & unit tests (GCC)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes \
+            -DMPU6050_HOST_TEST -IInc -Itests \
+            Src/MPU6050.c tests/hal_mock.c tests/test_mpu6050.c -lm -o test_mpu6050
+          ./test_mpu6050
+
+      - name: Cross-compile for ARM Cortex-M4 (arm-none-eabi-gcc)
+        run: |
+          arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -std=c11 \
+            -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes \
+            -DMPU6050_HOST_TEST -IInc -Itests -c Src/MPU6050.c -o /tmp/MPU6050.o

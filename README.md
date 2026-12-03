@@ -1,83 +1,64 @@
+# MPU6050 STM32 HAL Driver
 
-# MPU6050 Driver for STM32 (HAL Based)
+Modular C11 STM32 HAL I2C driver for the InvenSense **MPU-6050** 6-axis IMU (3-axis accelerometer, 3-axis gyroscope, and on-chip temperature sensor).
 
-This is a lightweight driver for the MPU6050 IMU sensor using STM32 HAL I2C communication.
+## Features
 
->NOTE: This driver has not been tested on any simulation or circuit.
-However, all the logic and algorithms have been compared with those of other working drivers.
+- **Atomic 14-Byte Burst Read:** Reads `ACCEL_XOUT_H` through `GYRO_ZOUT_L` (`0x3B–0x48`) in a single I2C transaction so all 6 axes and temperature come from the same sensor snapshot.
+- **Interrupt-Driven Acquisition:** Non-blocking `mpu6050_read_all_it()` + `mpu6050_parse_raw_all()` flow for `HAL_I2C_MemRxCpltCallback`, plus hardware `INT` pin configuration (`DataReady`, `Motion`, `FIFO Overflow`, `I2C Master`).
+- **Full Configuration:** Selectable accelerometer (`±2g` to `±16g`) and gyroscope (`±250` to `±2000 °/s`) ranges, sample rate divider, and digital low-pass filter (DLPF).
+- **Strict Error Reporting:** Explicit `mpu6050_status_t` codes (`MPU6050_ERR_NOT_CONNECTED`, `MPU6050_ERR_INVALID_DEVICE`, `MPU6050_ERR_NULL`, etc.) validated across all APIs.
+- **Verified with Host Unit Tests & ARM Cross-Compilation:** Tested with register-level I2C mocks (including 2's-complement negative axes and temperature conversion) and compiled warning-free with `arm-none-eabi-gcc`.
 
-## 📦 Features
+## Repository Layout
 
-- ✅ Initialization and sensor verification
-- ✅ Accelerometer and gyroscope sensitivity configuration
-- ✅ Sample rate configuration
-- ✅ Raw data read from accelerometer and gyroscope
-- ✅ Temperature reading
-- ✅ Interrupt support (motion detection, data ready, etc.)
-- ✅ Easy-to-integrate `mpu6050_t` structure
-
-## 🔧 Dependencies
-
-- STM32Cube HAL Library
-- I2C Peripheral Enabled
-
-## 📁 File Structure
-
-```
-📂 MPU6050_STM32_Driver
-├── Core/
-│   ├── Inc/
-│   │   └── MPU6050.h
-│   └── Src/
-│       └── MPU6050.c
-└── main.c
+```text
+MPU6050_STM32_Driver/
+├── Inc/MPU6050.h           # Public API, register map, configuration & status types
+├── Src/MPU6050.c           # Driver implementation
+├── examples/main.c         # STM32Cube HAL interrupt-driven usage example
+├── tests/                  # Host HAL mock and unit tests
+└── .github/workflows/ci.yml
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
-### 1️⃣ Add Driver Files
-
-Place `MPU6050.h` and `MPU6050.c` into your `Inc/` and `Src/` directories.
-
-### 2️⃣ Include Header
+1. Copy `Inc/MPU6050.h` and `Src/MPU6050.c` into your STM32CubeIDE project (`Core/Inc` and `Core/Src`).
+2. Initialize over I2C (`MPU6050_ADDR_AD0_LOW = 0xD0` when `AD0=GND`, `MPU6050_ADDR_AD0_HIGH = 0xD2` when `AD0=VDD`):
 
 ```c
 #include "MPU6050.h"
-```
 
-### 3️⃣ Example: `main.c`
+mpu6050_handle_t mpu;
 
-```c
-#include "main.h"
-#include "MPU6050.h"
+if (mpu6050_init(&mpu, &hi2c1, MPU6050_ADDR_AD0_LOW,
+                 MPU6050_ACCEL_2G, MPU6050_GYRO_250DPS) != MPU6050_OK) {
+    Error_Handler();
+}
 
-I2C_HandleTypeDef hi2c1;
-mpu6050_t mpu;
-
-int main(void)
-{
-    HAL_Init();
-    SystemClock_Config();
-    MX_I2C1_Init();
-
-    mpu.hi2c = &hi2c1;
-    if (mpu6050_init(&mpu, MPU6050_DEVICE_1, ACCEL_2G, GYRO_250S) != MPU6050_OK) {
-        // Handle initialization failure
-        Error_Handler();
-    }
-
-    while (1) {
-        mpu6050_read_all(&mpu);
-
-        float acc_x = mpu.accelerometer_x * mpu.accel_factor;
-        float gyro_z = mpu.gyroscope_z * mpu.gyro_factor;
-        float temp = mpu.temperature;
-
-        HAL_Delay(500);
-    }
+/* Single atomic 14-byte burst read */
+if (mpu6050_read_all(&mpu) == MPU6050_OK) {
+    float ax   = mpu.accel_g[0];
+    float gz   = mpu.gyro_dps[2];
+    float temp = mpu.temperature_c;
 }
 ```
 
-## 📄 License
+See `examples/main.c` for the non-blocking `HAL_I2C_Mem_Read_IT` + `INT` pin workflow.
 
-MIT License
+## Running Host Unit Tests
+
+```bash
+gcc -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes \
+  -DMPU6050_HOST_TEST -IInc -Itests \
+  Src/MPU6050.c tests/hal_mock.c tests/test_mpu6050.c -lm -o test_mpu6050
+./test_mpu6050
+```
+
+## Reference
+
+- InvenSense MPU-6000 and MPU-6050 Register Map and Descriptions (`RM-MPU-6000A`)
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
